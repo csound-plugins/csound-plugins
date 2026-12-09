@@ -1,12 +1,14 @@
 {
   "name": "pathtools",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "opcodes": [
     "findFileInPath",
     "getEnvVar",
     "pathAbsolute",
     "pathIsAbsolute",
     "pathJoin",
+    "pathRelative",
+    "pathRelativek",
     "pathNative",
     "pathSplit",
     "pathSplitk",

@@ -20,6 +20,8 @@ Cross-platform path handling and string opcodes
 * [pathAbsolute](opcodes/pathAbsolute.md): Returns the absolute path of a file 
 * [pathIsAbsolute](opcodes/pathIsAbsolute.md): Returns 1 if the path of a file is absolute 
 * [pathJoin](opcodes/pathJoin.md): Join two parts of a path according to the current platform 
+* [pathRelative](opcodes/pathRelative.md): Returns a path relative to another path 
+* [pathRelativek](opcodes/pathRelativek.md): Returns a path relative to another path at performance time 
 * [pathNative](opcodes/pathNative.md): Convert a path to its native version 
 * [pathSplit](opcodes/pathSplit.md): Split a path into directory and basename 
 * [pathSplitk](opcodes/pathSplitk.md): Split a path into directory and basename at perf-time 

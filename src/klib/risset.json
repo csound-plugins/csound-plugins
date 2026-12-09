@@ -1,6 +1,6 @@
 {
   "name": "klib",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "opcodes": [
     "dict_new",
     "dict_dump",

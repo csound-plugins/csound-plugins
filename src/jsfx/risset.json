@@ -1,6 +1,6 @@
 {
   "name": "jsfx",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "opcodes": [
     "jsfx",
     "jsfx_new",
