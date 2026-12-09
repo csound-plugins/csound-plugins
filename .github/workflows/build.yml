@@ -413,8 +413,11 @@ jobs:
       - name: linux build, csound 7
         if: runner.os == 'linux'
         run: |
-          sudo apt-get install libsndfile1-dev
-          sudo apt-get install nasm
+          # The runner image ships with a cached package index, and the
+          # libsndfile revision it references can disappear from the mirror
+          # (404) before the next image refresh. Refresh the index first.
+          sudo apt-get update
+          sudo apt-get install -y libsndfile1-dev nasm
           # sudo apt-get install libfluidsynth-dev
 
           git submodule status --recursive
