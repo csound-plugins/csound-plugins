@@ -515,3 +515,27 @@ jobs:
             plugins/**/plugins*.zip
             plugins/csound7-linux-x86_64.zip
             plugins/csound7-linux-x86_64.zip.sha256
+
+      - name: Refresh release publication date
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # GitHub displays the "released this N ago" date from the release's
+          # published_at field. That field is only set when a release
+          # transitions from draft to published, so updating the assets of the
+          # reused `latest` release leaves it looking stale. Briefly toggle the
+          # draft flag to refresh published_at on every development build.
+          REL_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/latest" --jq '.id')
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${REL_ID}" -F draft=true >/dev/null
+          # Never leave the release stuck as a draft, even if a request fails.
+          for attempt in 1 2 3 4 5; do
+            if gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${REL_ID}" -F draft=false >/dev/null; then
+              echo "Refreshed published_at for release ${REL_ID}"
+              exit 0
+            fi
+            echo "Failed to republish (attempt ${attempt}/5), retrying..."
+            sleep 5
+          done
+          echo "Could not republish release ${REL_ID}" >&2
+          exit 1
