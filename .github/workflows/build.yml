@@ -199,7 +199,7 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS="-static-libgcc -static-libstdc++" \
             -DCMAKE_MODULE_LINKER_FLAGS="-static-libgcc -static-libstdc++" \
             -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="${{ github.workspace }}/.github/cmake/linux-portable.cmake" \
-            -DBUILD_PLUGINS=ON \
+            -DBUILD_PLUGINS=OFF \
             -DUSE_AVX2=ON \
             -DUSE_LIBLO=ON \
             -DUSE_ALSA=ON \
