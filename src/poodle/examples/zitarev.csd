@@ -1,9 +1,6 @@
 <CsoundSynthesizer>
-<CsOptions>
-
-</CsOptions>
-
 <CsInstruments>
+
 sr     = 48000
 ksmps  = 64
 nchnls = 2
@@ -25,12 +22,12 @@ instr 1
 endin
 
 instr 2
-  ipitches[] genarray 48, 72, 0.25
+  ipitches[] = [48, 72, 0.25]
   i0 = 0
   iN = lenarray(ipitches)
   while i0 < iN do
     ipan = (i0 / iN * 4) % 1
-	schedule 1, i0*0.4, 0.2, ipitches[i0], -3, ipan
+	schedule(1, i0*0.4, 0.2, ipitches[i0], -3, ipan)
 	i0 += 1
   od
 endin
@@ -43,11 +40,8 @@ instr 10
   chnclear "rev1", "rev2"
 endin
 
+schedule(2, 0, 0)
+schedule(10, 0, 60)
+
 </CsInstruments>
-
-<CsScore>
-i 2  0 0
-i 10 0 60
-
-</CsScore>
 </CsoundSynthesizer>

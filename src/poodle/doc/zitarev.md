@@ -60,8 +60,8 @@ aout1, aout2 zitarev ain1, ain2 [, Sparam1, kvalue1, ...]
 
 ## Examples
 
-```csound
 
+```csound
 
 <CsoundSynthesizer>
 <CsOptions>

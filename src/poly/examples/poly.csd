@@ -47,9 +47,9 @@ instr 1
   iPhs[] rndarr inum 
 
   ; generate the oscillators. 
-  aOscils[] poly inum, "oscili", 1/inum, kFreqs, -1, iPhs
+  sigs:a[] = poly(inum, "oscili", 1/inum, kFreqs, -1, iPhs)
 
-  amono sumarray aOscils
+  amono sumarray sigs
   amono *= linsegr:a(0, 0.05, 1, 0.05, 0)
   outs amono, amono
 endin
@@ -128,7 +128,7 @@ endin
 <CsScore>
 
 i 1 0 8
-i 2 9 50
+; i 2 9 50
 ; i 3 0 1
 
 </CsScore>
