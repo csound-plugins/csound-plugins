@@ -9,14 +9,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v2
 
-      - name: setup csound
-        run: |
-          git submodule update --init csound src/jsfx/jsusfx
-          cd csound
-          git fetch origin "refs/heads/develop:refs/remotes/origin/develop"
-          git switch --detach origin/develop
-          git submodule update --init --recursive
-          cd ..
+      - name: Setup submodules
+        run: git submodule update --init --recursive
 
       - name: build
         run: |
@@ -199,7 +193,7 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS="-static-libgcc -static-libstdc++" \
             -DCMAKE_MODULE_LINKER_FLAGS="-static-libgcc -static-libstdc++" \
             -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="${{ github.workspace }}/.github/cmake/linux-portable.cmake" \
-            -DBUILD_PLUGINS=OFF \
+            -DBUILD_PLUGINS=ON \
             -DUSE_AVX2=ON \
             -DUSE_LIBLO=ON \
             -DUSE_ALSA=ON \
@@ -360,13 +354,7 @@ jobs:
         uses: actions/checkout@v2
 
       - name: Checkout submodules
-        run: |
-          git submodule update --init csound src/jsfx/jsusfx
-          cd csound
-          git fetch origin refs/heads/develop:refs/remotes/origin/develop
-          git switch --detach origin/develop
-          git submodule update --init --recursive
-          cd ..
+        run: git submodule update --init --recursive
 
       - name: windows build - csound 7
         if: runner.os == 'windows'
@@ -382,10 +370,6 @@ jobs:
           # choco install fluidsynth
 
           git submodule status --recursive
-
-          cd csound
-          git switch --detach origin/develop
-          cd ..
 
           Remove-Item -Recurse -Force build -ErrorAction Ignore
           mkdir build
@@ -421,10 +405,6 @@ jobs:
           # sudo apt-get install libfluidsynth-dev
 
           git submodule status --recursive
-
-          cd csound
-          git switch --detach origin/develop
-          cd ..
 
           rm -fr build && mkdir build && cd build
 

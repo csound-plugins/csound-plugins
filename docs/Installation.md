@@ -31,8 +31,7 @@ The source lives at <https://github.com/csound-plugins/csound-plugins>
 sudo apt-get install libsndfile1-dev nasm
 git clone https://github.com/csound-plugins/csound-plugins
 cd csound-plugins
-git submodule update --init --recursive --remote
-git submodule foreach git pull origin master
+git submodule update --init --recursive
 mkdir build && cd build
 cmake ..
 cmake --build .
@@ -52,8 +51,7 @@ unzip nasm-2.14.02.zip
 export PATH="$(realpath nasm-2.14.02):$PATH"
 git clone https://github.com/csound-plugins/csound-plugins
 cd csound-plugins
-git submodule update --init --recursive --remote
-git submodule foreach git pull origin master
+git submodule update --init --recursive
 mkdir build && cd build
 cmake ..
 cmake --build .
@@ -71,8 +69,7 @@ git clone https://github.com/microsoft/vcpkg
 .\vcpkg\vcpkg integrate install
 .\vcpkg\vcpkg install libsndfile:x64-windows
 
-git submodule update --init --recursive --remote
-git submodule foreach git pull origin master
+git submodule update --init --recursive
 mkdir build
 cd build
 cmake -A x64 -DBUILD_JSUSFX_OPCODES=OFF ..

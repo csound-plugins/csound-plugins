@@ -1,4 +1,142 @@
-#!/bin/bash
-git submodule update --init --recursive --remote
-git submodule foreach git pull origin master
-git submodule status --recursive
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+usage() {
+    cat <<EOF
+Usage: ${0##*/} <develop|release|prerelease|tag TAG> [--commit]
+
+Update the pinned submodule commits used by CI and local builds.
+
+Csound target:
+  develop      Latest commit on origin/develop
+  release      Latest stable release tag (e.g. 7.0.0)
+  prerelease   Latest release tag, including prereleases (e.g. 7.1.0-beta.0)
+  tag TAG      A specific release tag (e.g. 7.1.0-beta.0)
+
+Other submodules (jsusfx) are updated to the latest commit of their
+upstream default branch.
+
+Options:
+  --commit  Create a git commit with the updated submodule pins
+  -h, --help
+EOF
+}
+
+mode=""
+tag=""
+do_commit=false
+while (($#)); do
+    case "$1" in
+        develop|release|prerelease)
+            if [ -n "$mode" ]; then
+                echo "Csound target specified more than once" >&2
+                usage >&2
+                exit 1
+            fi
+            mode="$1"
+            ;;
+        tag)
+            if [ -n "$mode" ]; then
+                echo "Csound target specified more than once" >&2
+                usage >&2
+                exit 1
+            fi
+            if [ $# -lt 2 ]; then
+                echo "Missing tag argument" >&2
+                usage >&2
+                exit 1
+            fi
+            mode="tag"
+            tag="$2"
+            shift
+            ;;
+        --commit) do_commit=true ;;
+        -h|--help) usage; exit 0 ;;
+        *)
+            echo "Unknown argument: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+if [ -z "$mode" ]; then
+    usage >&2
+    exit 1
+fi
+
+# Initialize submodules at their currently pinned commits first.
+git submodule update --init --recursive
+
+latest_tag() {
+    local pattern="$1"
+    git -C csound ls-remote --tags --refs origin 'refs/tags/[0-9]*' |
+        awk -F/ '{print $NF}' |
+        grep -E "$pattern" |
+        sort -V |
+        tail -n 1
+}
+
+case "$mode" in
+    develop)
+        git -C csound fetch origin '+refs/heads/develop:refs/remotes/origin/develop'
+        csound_commit="$(git -C csound rev-parse origin/develop)"
+        csound_label="develop ($(git -C csound rev-parse --short "$csound_commit"))"
+        ;;
+    release)
+        # Stable release tags are plain MAJOR.MINOR.PATCH tags; prereleases have
+        # a suffix such as -beta.N and are ignored.
+        tag="$(latest_tag '^[0-9]+\.[0-9]+\.[0-9]+$')"
+        if [ -z "$tag" ]; then
+            echo "Could not find a stable Csound release tag" >&2
+            exit 1
+        fi
+        ;;
+    prerelease)
+        tag="$(latest_tag '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$')"
+        if [ -z "$tag" ]; then
+            echo "Could not find a Csound release tag" >&2
+            exit 1
+        fi
+        ;;
+    tag)
+        if ! git -C csound ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "Csound tag not found: $tag" >&2
+            exit 1
+        fi
+        ;;
+esac
+
+if [ "$mode" != "develop" ]; then
+    git -C csound fetch origin "refs/tags/$tag:refs/tags/$tag"
+    csound_commit="$(git -C csound rev-parse "$tag^{commit}")"
+    csound_label="release $tag ($(git -C csound rev-parse --short "$csound_commit"))"
+fi
+
+echo "Updating csound to $csound_label"
+git -C csound checkout --detach "$csound_commit"
+git -C csound submodule update --init --recursive
+
+echo "Updating jsusfx to latest master"
+git -C src/jsfx/jsusfx fetch origin master
+git -C src/jsfx/jsusfx checkout --detach origin/master
+git -C src/jsfx/jsusfx submodule update --init --recursive
+
+git add csound src/jsfx/jsusfx
+git submodule status csound src/jsfx/jsusfx
+
+if git diff --cached --quiet -- csound src/jsfx/jsusfx; then
+    echo "Submodules are already up to date."
+    exit 0
+fi
+
+if "$do_commit"; then
+    git commit -m "Update csound to $csound_label" -- csound src/jsfx/jsusfx
+else
+    echo "Submodule pins staged. Commit with:"
+    echo "  git commit -m \"Update csound to $csound_label\""
+fi
