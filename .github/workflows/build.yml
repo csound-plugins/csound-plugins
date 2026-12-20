@@ -260,7 +260,7 @@ jobs:
           cp assets/csound7-linux-install.sh dist
           mv dist/csound7-linux-install.sh dist/install.sh
           chmod a+rx dist/install.sh
-          chmod a+rx dist/csound dist/libcsound64.so.7.0
+          chmod a+rx dist/csound dist/libcsound64.so.7*
           patchelf --set-rpath '$ORIGIN' dist/csound
 
 
