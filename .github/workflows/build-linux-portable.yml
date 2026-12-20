@@ -216,16 +216,16 @@ jobs:
           ln -sf libcsound64.so.7.0 dist/libcsound64.so
           (
             cd dist
-            zip -r -y ../csound7-linux-portable-csound-x86_64.zip .
+            zip -r -y ../csound7-linux-x86_64.zip .
           )
-          sha256sum csound7-linux-portable-csound-x86_64.zip > csound7-linux-portable-csound-x86_64.zip.sha256
+          sha256sum csound7-linux-x86_64.zip > csound7-linux-x86_64.zip.sha256
 
       - uses: actions/upload-artifact@v4
         with:
           name: csound7-linux-portable-csound
           path: |
-            csound7-linux-portable-csound-x86_64.zip
-            csound7-linux-portable-csound-x86_64.zip.sha256
+            csound7-linux-x86_64.zip
+            csound7-linux-x86_64.zip.sha256
           if-no-files-found: error
 
   publish:
@@ -260,5 +260,5 @@ jobs:
           prerelease: true
           generate_release_notes: true
           files: |
-            artifacts/csound7-linux-portable-csound-x86_64.zip
-            artifacts/csound7-linux-portable-csound-x86_64.zip.sha256
+            artifacts/csound7-linux-x86_64.zip
+            artifacts/csound7-linux-x86_64.zip.sha256
