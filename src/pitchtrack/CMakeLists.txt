@@ -4,7 +4,7 @@ if(NOT(BUILD_PITCHTRACK_OPCODES))
     return()
 endif()
 
-set(pluginlib pitchtrack)
+set(pluginlib pitchxtract)
 # kiss_fft sources are vendored BSD-3-Clause upstream code (see headers).
 set(SOURCE_FILES src/pyinlib.c src/pyin.c src/kiss_fft.c src/kiss_fftr.c)
 
