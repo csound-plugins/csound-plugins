@@ -1,0 +1,53 @@
+# quantilerank
+
+## Abstract
+
+Calculate the quantile rank of a value within an array of values
+
+## Description
+
+`quantilerank` is the inverse of `quantile`: given a value `k` and an array
+of values, it returns the probability `p` in `[0, 1]` corresponding to that
+value within the distribution. Results are computed by linear interpolation
+between sorted order statistics, consistent with `quantile`.
+
+Values below the minimum return 0 and values above the maximum return 1.
+When a value appears multiple times, the midpoint of the corresponding
+order-statistic range is returned.
+
+The opcode is available at init time and at performance time.
+
+## Syntax
+
+```csound
+irank = quantilerank(ival, ivalues[])
+krank = quantilerank(kval, ivalues[])
+krank = quantilerank(kval, kvalues[])
+```
+
+## Arguments
+
+* **ival** / **kval**: the value whose rank is queried
+* **ivalues** / **kvalues**: a 1D array forming the distribution
+
+## Output
+
+* **irank** / **krank**: the quantile rank in the range 0 to 1
+
+## Execution Time
+
+* Init
+* Performance
+
+## Examples
+
+{example}
+
+## See Also
+
+* [quantile](quantile.md)
+* [findarray](findarray.md)
+
+## Credits
+
+Eduardo Moguillansky, 2026

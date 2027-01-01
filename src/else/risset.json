@@ -43,6 +43,8 @@
     "pyinf0",
     "pwrite",
     "pwriten",
+    "quantile",
+    "quantilerank",
     "ramptrig",
     "ref",
     "refvalid",

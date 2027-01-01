@@ -5255,6 +5255,252 @@ static int32_t rowsweightedsum_i(CSOUND *csound, ROWSWEIGHTEDSUM *p) {
 
 
 /* ----------------
+  quantile - quantile of a variable number of k-rate inputs or a k-rate array
+
+  kout quantile kp, k1, k2, ..., kn
+  kout quantile kp, karray[]
+
+  The quantile is computed by linear interpolation between order statistics,
+  with kp clamped to the range [0, 1]. The median is the special case
+  kp = 0.5.
+*/
+
+static cs_float quantile_select(cs_float *vals, int32_t n, int32_t k) {
+    int32_t l = 0;
+    int32_t r = n - 1;
+    while (l < r) {
+        cs_float pivot = vals[l + ((r - l) >> 1)];
+        int32_t lt = l;
+        int32_t i = l;
+        int32_t gt = r;
+        while (i <= gt) {
+            if (vals[i] < pivot) {
+                cs_float tmp = vals[lt];
+                vals[lt++] = vals[i];
+                vals[i++] = tmp;
+            } else if (vals[i] > pivot) {
+                cs_float tmp = vals[i];
+                vals[i] = vals[gt];
+                vals[gt--] = tmp;
+            } else {
+                i++;
+            }
+        }
+        if (k < lt) {
+            r = lt - 1;
+        } else if (k > gt) {
+            l = gt + 1;
+        } else {
+            return pivot;
+        }
+    }
+    return vals[l];
+}
+
+static cs_float quantile_calc(cs_float *vals, int32_t n, cs_float kp) {
+    if (!(kp >= (cs_float)0))
+        kp = 0;
+    else if (kp > (cs_float)1)
+        kp = 1;
+    cs_float pos = kp * (cs_float)(n - 1);
+    int32_t lo = (int32_t)pos;
+    cs_float frac = pos - (cs_float)lo;
+    cs_float vlo = quantile_select(vals, n, lo);
+    if (frac <= (cs_float)0 || lo >= n - 1)
+        return vlo;
+    cs_float vhi = quantile_select(vals, n, lo + 1);
+    return vlo + (vhi - vlo) * frac;
+}
+
+static int32_t quantile_ensure_scratch(CSOUND *csound, AUXCH *scratch,
+                                       int32_t n) {
+    size_t bytes = sizeof(cs_float) * (size_t)(n > 0 ? n : 1);
+    if (scratch->auxp == NULL || scratch->size < bytes) {
+        csound->AuxAlloc(csound, bytes, scratch);
+        if (scratch->auxp == NULL)
+            return NOTOK;
+    }
+    return OK;
+}
+
+typedef struct {
+    OPDS h;
+    cs_float *out;
+    cs_float *pval;
+    cs_float *args[VARGMAX-2];
+    int32_t numargs;
+    AUXCH scratch;
+} QUANTILE_VARARGS;
+
+typedef struct {
+    OPDS h;
+    cs_float *out;
+    cs_float *pval;
+    ARRAYDAT *arr;
+    AUXCH scratch;
+} QUANTILE_ARRAY;
+
+static int32_t quantile_varargs_init(CSOUND *csound, QUANTILE_VARARGS *p) {
+    p->numargs = _GetInputArgCnt(csound, p) - 1;
+    if (p->numargs < 1)
+        return INITERR("quantile: at least one value is required");
+    if (p->numargs > VARGMAX-2)
+        return INITERRF("quantile: too many inputs (max %d)", VARGMAX-2);
+    if (quantile_ensure_scratch(csound, &(p->scratch), p->numargs) != OK)
+        return INITERR("quantile: could not allocate memory");
+    return OK;
+}
+
+static int32_t quantile_varargs_perf(CSOUND *csound, QUANTILE_VARARGS *p) {
+    IGN(csound);
+    int32_t n = p->numargs;
+    cs_float *buf = (cs_float *)p->scratch.auxp;
+    for (int32_t i = 0; i < n; i++) {
+        buf[i] = *(p->args[i]);
+    }
+    *p->out = quantile_calc(buf, n, *p->pval);
+    return OK;
+}
+
+static int32_t quantile_varargs_i(CSOUND *csound, QUANTILE_VARARGS *p) {
+    int32_t ret = quantile_varargs_init(csound, p);
+    if (ret != OK)
+        return ret;
+    return quantile_varargs_perf(csound, p);
+}
+
+static int32_t quantile_array_init(CSOUND *csound, QUANTILE_ARRAY *p) {
+    if (p->arr->dimensions != 1)
+        return INITERRF("quantile: array must be 1D, got %d dimensions",
+                        p->arr->dimensions);
+    int32_t n = (p->arr->sizes != NULL) ? p->arr->sizes[0] : 0;
+    if (n > 0 && quantile_ensure_scratch(csound, &(p->scratch), n) != OK)
+        return INITERR("quantile: could not allocate memory");
+    return OK;
+}
+
+static int32_t quantile_array_perf(CSOUND *csound, QUANTILE_ARRAY *p) {
+    if (p->arr->dimensions != 1)
+        return PERFERRF("quantile: array must be 1D, got %d dimensions",
+                        p->arr->dimensions);
+    if (p->arr->sizes == NULL || p->arr->data == NULL)
+        return PERFERR("quantile: array is not initialised");
+    int32_t n = p->arr->sizes[0];
+    if (n <= 0)
+        return PERFERR("quantile: array is empty");
+    if (quantile_ensure_scratch(csound, &(p->scratch), n) != OK)
+        return PERFERR("quantile: could not allocate memory");
+    cs_float *buf = (cs_float *)p->scratch.auxp;
+    memcpy(buf, p->arr->data, sizeof(cs_float) * (size_t)n);
+    *p->out = quantile_calc(buf, n, *p->pval);
+    return OK;
+}
+
+static int32_t quantile_array_i(CSOUND *csound, QUANTILE_ARRAY *p) {
+    int32_t ret = quantile_array_init(csound, p);
+    if (ret != OK)
+        return ret;
+    return quantile_array_perf(csound, p);
+}
+
+
+/* ----------------
+  quantilerank - inverse of quantile: rank of a value within a distribution
+
+  irank quantilerank ival, ivalues[]
+  krank quantilerank kval, ivalues[]
+  krank quantilerank kval, kvalues[]
+
+  Returns the quantile probability p in [0, 1] corresponding to the given
+  value, using linear interpolation between sorted order statistics. Values
+  outside the distribution are clamped to 0 or 1. For repeated values, the
+  midpoint of the corresponding order-statistic range is returned.
+*/
+
+static int quantilerank_cmp(const void *a, const void *b) {
+    cs_float va = *(const cs_float *)a;
+    cs_float vb = *(const cs_float *)b;
+    return (va > vb) - (va < vb);
+}
+
+static cs_float quantilerank_calc(cs_float *vals, int32_t n, cs_float x) {
+    qsort(vals, (size_t)n, sizeof(cs_float), quantilerank_cmp);
+    if (!(x >= vals[0]))
+        return (cs_float)0;
+    if (!(x <= vals[n - 1]))
+        return (cs_float)1;
+    int32_t lo = 0;
+    int32_t hi = n - 1;
+    while (lo < hi) {
+        int32_t mid = lo + ((hi - lo) >> 1);
+        if (vals[mid] < x)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    if (vals[lo] == x) {
+        if (n == 1)
+            return (cs_float)0.5;
+        int32_t last = lo;
+        while (last + 1 < n && vals[last + 1] == x)
+            last++;
+        return ((cs_float)lo + (cs_float)last) * (cs_float)0.5 /
+               (cs_float)(n - 1);
+    }
+    cs_float v0 = vals[lo - 1];
+    cs_float v1 = vals[lo];
+    cs_float frac = (x - v0) / (v1 - v0);
+    return ((cs_float)(lo - 1) + frac) / (cs_float)(n - 1);
+}
+
+typedef struct {
+    OPDS h;
+    cs_float *out;
+    cs_float *value;
+    ARRAYDAT *arr;
+    AUXCH scratch;
+} QUANTILERANK;
+
+static int32_t quantilerank_k_init(CSOUND *csound, QUANTILERANK *p) {
+    if (p->arr->dimensions != 1)
+        return INITERRF("quantilerank: array must be 1D, got %d dimensions",
+                        p->arr->dimensions);
+    if (p->arr->sizes == NULL || p->arr->data == NULL)
+        return INITERR("quantilerank: array is not initialised");
+    int32_t n = p->arr->sizes[0];
+    if (n <= 0)
+        return INITERR("quantilerank: array is empty");
+    if (quantile_ensure_scratch(csound, &(p->scratch), n) != OK)
+        return INITERR("quantilerank: could not allocate memory");
+    return OK;
+}
+
+static int32_t quantilerank_k_perf(CSOUND *csound, QUANTILERANK *p) {
+    if (p->arr->dimensions != 1)
+        return PERFERRF("quantilerank: array must be 1D, got %d dimensions",
+                        p->arr->dimensions);
+    if (p->arr->sizes == NULL || p->arr->data == NULL)
+        return PERFERR("quantilerank: array is not initialised");
+    int32_t n = p->arr->sizes[0];
+    if (n <= 0)
+        return PERFERR("quantilerank: array is empty");
+    if (quantile_ensure_scratch(csound, &(p->scratch), n) != OK)
+        return PERFERR("quantilerank: could not allocate memory");
+    cs_float *buf = (cs_float *)p->scratch.auxp;
+    memcpy(buf, p->arr->data, sizeof(cs_float) * (size_t)n);
+    *p->out = quantilerank_calc(buf, n, *p->value);
+    return OK;
+}
+
+static int32_t quantilerank_i(CSOUND *csound, QUANTILERANK *p) {
+    int32_t ret = quantilerank_k_init(csound, p);
+    if (ret != OK)
+        return ret;
+    return quantilerank_k_perf(csound, p);
+}
+
+
+/* ----------------
   presetinterp - interpolate between "presets" in 2D
 
   iCoords[] fillarray ix0, iy0, ix1, iy1, ..., ixn, iyn
@@ -7722,6 +7968,16 @@ static OENTRY localops[] = {
     {"weightedsum", S(ROWSWEIGHTEDSUM), 0, "k[]", "k[]k[]", (SUBR)rowsweightedsum_init, (SUBR)rowsweightedsum_perf, NULL, NULL, 0},
     {"weightedsum", S(ROWSWEIGHTEDSUM), 0, "k[]", "i[]k[]", (SUBR)rowsweightedsum_init, (SUBR)rowsweightedsum_perf, NULL, NULL, 0},
     {"weightedsum", S(ROWSWEIGHTEDSUM), 0, "i[]", "i[]i[]", (SUBR)rowsweightedsum_i, NULL, NULL, NULL, 0},
+
+    {"quantile", S(QUANTILE_VARARGS), 0, "k", "kz", (SUBR)quantile_varargs_init, (SUBR)quantile_varargs_perf, NULL, NULL, 0},
+    {"quantile", S(QUANTILE_ARRAY), 0, "k", "kk[]", (SUBR)quantile_array_init, (SUBR)quantile_array_perf, NULL, NULL, 0},
+    {"quantile", S(QUANTILE_ARRAY), 0, "k", "ki[]", (SUBR)quantile_array_init, (SUBR)quantile_array_perf, NULL, NULL, 0},
+    {"quantile", S(QUANTILE_VARARGS), 0, "i", "im", (SUBR)quantile_varargs_i, NULL, NULL, NULL, 0},
+    {"quantile", S(QUANTILE_ARRAY), 0, "i", "ii[]", (SUBR)quantile_array_i, NULL, NULL, NULL, 0},
+
+    {"quantilerank", S(QUANTILERANK), 0, "k", "kk[]", (SUBR)quantilerank_k_init, (SUBR)quantilerank_k_perf, NULL, NULL, 0},
+    {"quantilerank", S(QUANTILERANK), 0, "k", "ki[]", (SUBR)quantilerank_k_init, (SUBR)quantilerank_k_perf, NULL, NULL, 0},
+    {"quantilerank", S(QUANTILERANK), 0, "i", "ii[]", (SUBR)quantilerank_i, NULL, NULL, NULL, 0},
 
     {"vowelsdb", S(VOWELSDB), 0, "i[]i[]i[]", "SS", (SUBR)vowelsdb_i, NULL, NULL, NULL, 0},
     {"vowelsdb", S(VOWELSDB), 0, "k[]k[]k[]", "SS", (SUBR)vowelsdb_i, NULL, NULL, NULL, 0},

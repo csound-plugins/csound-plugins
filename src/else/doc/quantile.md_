@@ -1,0 +1,54 @@
+# quantile
+
+## Abstract
+
+Calculate the quantile of a variable number of values or of an array
+
+## Description
+
+`quantile` returns the quantile of its inputs for a probability `kp` between
+0 and 1. The inputs are ordered and the result is linearly interpolated
+between the two nearest order statistics. Values of `kp` outside the
+`[0, 1]` range are clamped to 0 or 1.
+
+The median corresponds to `quantile(0.5, ...)`.
+
+The opcode is available at init time and at performance time.
+
+## Syntax
+
+```csound
+iq = quantile(ip, i1, i2, ..., in)
+iq = quantile(ip, iarray)
+kq = quantile(kp, k1, k2, ..., kn)
+kq = quantile(kp, karray)
+```
+
+## Arguments
+
+* **ip** / **kp**: the quantile probability, from 0 (minimum) to 1 (maximum)
+* **i1, ..., in** / **k1, ..., kn**: a variable number of values (at least one)
+* **iarray** / **karray**: a 1D array
+
+## Output
+
+* **iq** / **kq**: the requested quantile of the input values
+
+## Execution Time
+
+* Init
+* Performance
+
+## Examples
+
+{example}
+
+## See Also
+
+* [quantilerank](quantilerank.md)
+* [findarray](findarray.md)
+* [weightedsum](weightedsum.md)
+
+## Credits
+
+Eduardo Moguillansky, 2026
